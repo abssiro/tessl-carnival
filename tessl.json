@@ -1,0 +1,331 @@
+{
+  "name": "emanserav/tessl-carnival",
+  "dependencies": {},
+  "loops": {
+    "learn-from-past-work": {
+      "displayName": "Learn from past work",
+      "actions": {
+        "review-feedback": {
+          "description": "Learn from review feedback",
+          "skill": "tessl/learn-from-past-work#learn-from-review-feedback",
+          "agent": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "inputs": {
+            "orgId": "01a2b1dc-31e0-7761-9caa-5aa204aa6960",
+            "projectId": "01a2b1ef-a839-70c3-8f11-af7f502c3673"
+          },
+          "tags": [
+            "Learn from past work"
+          ]
+        },
+        "agent-runs": {
+          "description": "Learn from agent runs",
+          "skill": "tessl/learn-from-past-work#learn-from-agent-runs",
+          "environment": "improve-emanserav-tessl-carnival-502c3673-agent-retro",
+          "agent": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "inputs": {
+            "orgId": "01a2b1dc-31e0-7761-9caa-5aa204aa6960",
+            "projectId": "01a2b1ef-a839-70c3-8f11-af7f502c3673",
+            "windowDays": "7"
+          },
+          "tags": [
+            "Learn from past work"
+          ]
+        }
+      },
+      "schedules": {
+        "learn-from-review-feedback": {
+          "cron": "0 9 * * 1",
+          "action": "review-feedback"
+        },
+        "learn-from-agent-runs": {
+          "cron": "0 9 * * 1",
+          "action": "agent-runs"
+        }
+      }
+    },
+    "ticket-to-pr": {
+      "displayName": "Ticket to PR",
+      "actions": {
+        "implement": {
+          "skill": "tessl/factory#implement-github-issue",
+          "tags": [
+            "Ticket to PR"
+          ],
+          "concurrency": {
+            "keys": [
+              {
+                "key": "implement:github-issue:{{ inputs.GITHUB_ISSUE_NUMBER }}",
+                "limit": 1
+              }
+            ]
+          },
+          "agent": "claude",
+          "model": "claude-opus-5-5"
+        },
+        "shepherd": {
+          "skill": "tessl/factory#shepherd",
+          "tags": [
+            "Ticket to PR"
+          ],
+          "concurrency": {
+            "keys": [
+              {
+                "key": "github:pr:{{ inputs.GITHUB_REPOSITORY }}:{{ inputs.GITHUB_PR_NUMBER }}",
+                "limit": 1
+              }
+            ],
+            "debounce": "90s"
+          },
+          "agent": "claude",
+          "model": "claude-opus-5-5"
+        },
+        "follow-ticket-changes": {
+          "skill": "tessl/factory#follow-ticket-changes",
+          "tags": [
+            "Ticket to PR"
+          ],
+          "agent": "claude",
+          "model": "claude-haiku-5-5"
+        }
+      },
+      "triggers": {
+        "issue-labelled": {
+          "on": [
+            "github:issues.labeled"
+          ],
+          "when": {
+            "event.label.name": "tessl"
+          },
+          "action": {
+            "use": "implement",
+            "inputs": {
+              "GITHUB_ISSUE_NUMBER": "{{ event.issue.number }}",
+              "GITHUB_ISSUE_LABEL": "tessl"
+            }
+          }
+        },
+        "pr-review": {
+          "on": [
+            "github:pull_request_review.submitted"
+          ],
+          "when": {
+            "event.pull_request.labels.*.name": {
+              "any": {
+                "equals": "tessl"
+              }
+            },
+            "event.pull_request.head.ref": {
+              "matches": "^tessl/"
+            },
+            "event.sender.id": {
+              "in": [
+                11096491
+              ]
+            },
+            "event.pull_request.state": "open",
+            "event.pull_request.head.repo.id": 1512397170
+          },
+          "action": {
+            "use": "shepherd",
+            "inputs": {
+              "GITHUB_PR_NUMBER": "{{ event.pull_request.number }}",
+              "GITHUB_REPOSITORY": "{{ event.repository.full_name }}"
+            }
+          }
+        },
+        "pr-review-comment": {
+          "on": [
+            "github:pull_request_review_comment.created"
+          ],
+          "when": {
+            "event.pull_request.labels.*.name": {
+              "any": {
+                "equals": "tessl"
+              }
+            },
+            "event.pull_request.head.ref": {
+              "matches": "^tessl/"
+            },
+            "event.sender.id": {
+              "in": [
+                11096491
+              ]
+            },
+            "event.pull_request.state": "open",
+            "event.pull_request.head.repo.id": 1512397170
+          },
+          "action": {
+            "use": "shepherd",
+            "inputs": {
+              "GITHUB_PR_NUMBER": "{{ event.pull_request.number }}",
+              "GITHUB_REPOSITORY": "{{ event.repository.full_name }}"
+            }
+          }
+        },
+        "pr-comment": {
+          "on": [
+            "github:issue_comment.created"
+          ],
+          "when": {
+            "isPullRequest": "true",
+            "event.issue.labels.*.name": {
+              "any": {
+                "equals": "tessl"
+              }
+            },
+            "event.sender.id": {
+              "in": [
+                11096491
+              ]
+            },
+            "event.issue.state": "open"
+          },
+          "action": {
+            "use": "shepherd",
+            "inputs": {
+              "GITHUB_PR_NUMBER": "{{ event.issue.number }}",
+              "GITHUB_REPOSITORY": "{{ event.repository.full_name }}"
+            }
+          }
+        },
+        "issue-unlabelled": {
+          "on": [
+            "github:issues.unlabeled"
+          ],
+          "when": {
+            "event.label.name": "tessl",
+            "event.sender.id": {
+              "in": [
+                11096491
+              ]
+            }
+          },
+          "concurrency": {
+            "keys": [
+              {
+                "key": "follow-ticket-changes:github-issue:{{ inputs.GITHUB_ISSUE_NUMBER }}",
+                "limit": 1
+              }
+            ]
+          },
+          "action": {
+            "use": "follow-ticket-changes",
+            "inputs": {
+              "TICKET_CHANGE": "taken-back",
+              "GITHUB_ISSUE_NUMBER": "{{ event.issue.number }}",
+              "GITHUB_ISSUE_LABEL": "tessl"
+            }
+          }
+        },
+        "issue-closed": {
+          "on": [
+            "github:issues.closed"
+          ],
+          "when": {
+            "event.issue.labels.*.name": {
+              "any": {
+                "equals": "tessl"
+              }
+            },
+            "event.sender.id": {
+              "in": [
+                11096491
+              ]
+            }
+          },
+          "concurrency": {
+            "keys": [
+              {
+                "key": "follow-ticket-changes:github-issue:{{ inputs.GITHUB_ISSUE_NUMBER }}",
+                "limit": 1
+              }
+            ]
+          },
+          "action": {
+            "use": "follow-ticket-changes",
+            "inputs": {
+              "TICKET_CHANGE": "issue-ended",
+              "GITHUB_ISSUE_NUMBER": "{{ event.issue.number }}",
+              "GITHUB_ISSUE_LABEL": "tessl"
+            }
+          }
+        },
+        "issue-replied": {
+          "on": [
+            "github:issue_comment.created"
+          ],
+          "when": {
+            "isPullRequest": "false",
+            "event.issue.state": "open",
+            "event.issue.labels.*.name": {
+              "any": {
+                "equals": "tessl"
+              }
+            },
+            "event.sender.id": {
+              "in": [
+                11096491
+              ]
+            }
+          },
+          "concurrency": {
+            "keys": [
+              {
+                "key": "implement:github-issue:{{ inputs.GITHUB_ISSUE_NUMBER }}",
+                "limit": 1
+              }
+            ]
+          },
+          "action": {
+            "use": "follow-ticket-changes",
+            "inputs": {
+              "TICKET_CHANGE": "replied",
+              "GITHUB_ISSUE_NUMBER": "{{ event.issue.number }}",
+              "GITHUB_ISSUE_LABEL": "tessl"
+            }
+          }
+        },
+        "pr-closed": {
+          "on": [
+            "github:pull_request.closed"
+          ],
+          "when": {
+            "event.pull_request.labels.*.name": {
+              "any": {
+                "equals": "tessl"
+              }
+            },
+            "event.pull_request.head.ref": {
+              "matches": "^tessl/"
+            },
+            "event.sender.id": {
+              "in": [
+                11096491
+              ]
+            }
+          },
+          "concurrency": {
+            "keys": [
+              {
+                "key": "follow-ticket-changes:github-pr:{{ event.repository.full_name }}:{{ inputs.GITHUB_PR_NUMBER }}",
+                "limit": 1
+              }
+            ]
+          },
+          "action": {
+            "use": "follow-ticket-changes",
+            "inputs": {
+              "TICKET_CHANGE": "pr-closed",
+              "GITHUB_PR_NUMBER": "{{ event.pull_request.number }}",
+              "GITHUB_ISSUE_LABEL": "tessl"
+            }
+          }
+        }
+      }
+    }
+  }
+}
